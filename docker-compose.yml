@@ -9,6 +9,20 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shipyard -d catalogue"]
+      interval: 5s
+      retries: 10
+
+  catalogue:
+    build: ./services/catalogue
+    environment:
+      DATABASE_URL: postgresql+psycopg://shipyard:shipyard@postgres:5432/catalogue
+    ports:
+      - "8001:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:
