@@ -5,7 +5,7 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+psycopg://shipyard:shipyard@localhost:5432/orders",
+    "postgresql+psycopg://shipyard:shipyard@localhost:5432/payments",
 )
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
