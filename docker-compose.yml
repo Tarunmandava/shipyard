@@ -30,6 +30,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://shipyard:shipyard@postgres:5432/orders
       CATALOGUE_URL: http://catalogue:8000
+      PAYMENTS_URL: http://payments:8000
     ports:
       - "8002:8000"
     depends_on:
@@ -37,6 +38,20 @@ services:
         condition: service_healthy
       catalogue:
         condition: service_started
+      payments:
+        condition: service_started
+
+  payments:
+    build: ./services/payments
+    environment:
+      DATABASE_URL: postgresql+psycopg://shipyard:shipyard@postgres:5432/payments
+      PAYMENTS_FAIL_RATE: ${PAYMENTS_FAIL_RATE:-0}
+      PAYMENTS_LATENCY_MS: ${PAYMENTS_LATENCY_MS:-0}
+    ports:
+      - "8003:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:

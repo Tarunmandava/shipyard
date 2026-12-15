@@ -13,7 +13,7 @@ from .db import Base, engine, get_db
 from .models import Order
 
 CATALOGUE_URL = os.getenv("CATALOGUE_URL", "http://localhost:8001")
-
+PAYMENTS_URL = os.getenv("PAYMENTS_URL", "http://localhost:8003")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -27,7 +27,7 @@ app = FastAPI(title="orders", lifespan=lifespan)
 class OrderIn(BaseModel):
     product_id: int
     quantity: int = Field(gt=0, le=100)
-
+    card_token: str = Field(min_length=1, max_length=40)
 
 class OrderOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -51,6 +51,24 @@ def fetch_product(product_id: int) -> dict:
         raise HTTPException(status_code=502, detail="catalogue error")
     return r.json()
 
+def charge(order: Order, card_token: str) -> str:
+    try:
+        r = httpx.post(
+            f"{PAYMENTS_URL}/payments",
+            json={
+                "order_id": order.id,
+                "amount_eur": str(order.total_eur),
+                "card_token": card_token,
+            },
+            timeout=2.0,
+        )
+    except httpx.RequestError as exc:
+        print(f"payments call failed: {exc!r}")
+        return "payment_failed"
+    if r.status_code != 201:
+        print(f"payments returned {r.status_code}: {r.text}")
+        return "payment_failed"
+    return "paid" if r.json()["status"] == "approved" else "payment_declined"
 
 @app.get("/healthz")
 def healthz():
@@ -79,12 +97,13 @@ def create_order(payload: OrderIn, db: Session = Depends(get_db)):
     db.add(order)
     db.commit()
     db.refresh(order)
-    return order
 
+    order.status = charge(order, payload.card_token)
+    db.commit()
+    db.refresh(order)
 
-@app.get("/orders/{order_id}", response_model=OrderOut)
-def get_order(order_id: int, db: Session = Depends(get_db)):
-    order = db.get(Order, order_id)
-    if order is None:
-        raise HTTPException(status_code=404, detail="order not found")
+    if order.status == "payment_declined":
+        raise HTTPException(status_code=402, detail="card declined")
+    if order.status == "payment_failed":
+        raise HTTPException(status_code=503, detail="payments unavailable")
     return order
