@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shipyard shop</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #222; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ddd; }
+    form { display: grid; gap: 12px; }
+    label { display: grid; gap: 4px; }
+    button { padding: 10px; font-size: 16px; cursor: pointer; }
+    #result { margin-top: 16px; padding: 12px; border-radius: 6px; }
+    .ok { background: #e6f4ea; }
+    .err { background: #fdecea; }
+  </style>
+</head>
+<body>
+  <h1>Shipyard shop</h1>
+
+  <h2>Products</h2>
+  <table>
+    <thead><tr><th>Product</th><th>Price</th></tr></thead>
+    <tbody id="products"><tr><td colspan="2">Loading...</td></tr></tbody>
+  </table>
+
+  <h2>Place an order</h2>
+  <form id="order-form">
+    <label>Product <select id="product"></select></label>
+    <label>Quantity <input id="quantity" type="number" min="1" max="100" value="1"></label>
+    <label>Card
+      <select id="card">
+        <option value="tok_ok">Test card that approves</option>
+        <option value="tok_decline">Test card that declines</option>
+      </select>
+    </label>
+    <button type="submit">Place order</button>
+  </form>
+  <div id="result"></div>
+
+  <script>
+    const productsEl = document.getElementById("products");
+    const productSelect = document.getElementById("product");
+    const result = document.getElementById("result");
+
+    async function loadProducts() {
+      try {
+        const r = await fetch("/api/catalogue/products");
+        if (!r.ok) throw new Error("catalogue returned " + r.status);
+        const products = await r.json();
+        productsEl.innerHTML = "";
+        for (const p of products) {
+          const row = document.createElement("tr");
+          const name = document.createElement("td");
+          const price = document.createElement("td");
+          name.textContent = p.name;
+          price.textContent = "€" + p.price_eur;
+          row.append(name, price);
+          productsEl.append(row);
+
+          const option = document.createElement("option");
+          option.value = p.id;
+          option.textContent = p.name;
+          productSelect.append(option);
+        }
+      } catch (e) {
+        productsEl.innerHTML = "";
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 2;
+        cell.textContent = "Could not load products: " + e.message;
+        row.append(cell);
+        productsEl.append(row);
+      }
+    }
+
+    function show(message, ok) {
+      result.textContent = message;
+      result.className = ok ? "ok" : "err";
+    }
+
+    document.getElementById("order-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      show("Placing order...", true);
+      try {
+        const r = await fetch("/api/orders/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product_id: Number(productSelect.value),
+            quantity: Number(document.getElementById("quantity").value),
+            card_token: document.getElementById("card").value,
+          }),
+        });
+        const body = await r.json();
+        if (r.status === 201) {
+          show(`Order #${body.id} paid: €${body.total_eur}`, true);
+        } else {
+          const detail = typeof body.detail === "string" ? body.detail : "invalid input";
+          show(`Order failed (${r.status}): ${detail}`, false);
+        }
+      } catch (e) {
+        show("Could not reach the shop: " + e.message, false);
+      }
+    });
+
+    loadProducts();
+  </script>
+</body>
+</html>
