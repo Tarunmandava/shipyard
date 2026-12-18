@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Test ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [catalogue, orders, payments]
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shipyard
+          POSTGRES_PASSWORD: shipyard
+          POSTGRES_DB: ${{ matrix.service }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shipyard"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/${{ matrix.service }}/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: pytest -v
+
+  build:
+    name: Build ${{ matrix.service }} image
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [catalogue, orders, payments, frontend]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build image
+        run: docker build -t shipyard-${{ matrix.service }}:${{ github.sha }} services/${{ matrix.service }}
