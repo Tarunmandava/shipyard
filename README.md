@@ -1,5 +1,5 @@
 # Shipyard
-
+![CI](https://github.com/Tarunmandava/shipyard/actions/workflows/ci.yml/badge.svg)
 A small online shop run as a production-style platform. Built in public over 8 weeks
 toward AWS EKS, Terraform, GitOps (ArgoCD), SLO monitoring and chaos testing.
 
