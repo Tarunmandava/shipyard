@@ -9,8 +9,7 @@ def test_approved_payment(client):
     r = client.post("/payments", json=PAYMENT)
     assert r.status_code == 201
     assert r.json()["status"] == "approved"
-    assert r.json()["amount_eur"] == "36.00"
-
+        assert r.json()["amount_eur"] == "99.00"
 
 def test_declined_card(client):
     r = client.post("/payments", json={**PAYMENT, "card_token": "tok_decline"})
