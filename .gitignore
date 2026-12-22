@@ -8,3 +8,5 @@ __pycache__/
 *.tfstate.*
 .pytest_cache/
 __pycache__/
+tfplan
+*.tfplan
